@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict lCrQ295EG9PaiJK5mXSgBRvJGZYYn1cB1apRa8tJ8F9gIlV3zLRXq6139qT0i9Q
+\restrict YIwTYlqPranxyYNLPLeBInhcR769Q99ldzafhUJDGPcxUYFSVRCmcDdnHFWcQgs
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -1571,7 +1571,8 @@ CREATE TABLE public.customer_feedback (
     order_id integer NOT NULL,
     rating smallint NOT NULL,
     comment text,
-    created_at timestamp with time zone NOT NULL
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT chk_customer_feedback_rating CHECK (((rating >= 1) AND (rating <= 5)))
 );
 
 
@@ -1698,9 +1699,9 @@ CREATE TABLE public.employees (
     phone character varying(20) NOT NULL,
     email character varying(150),
     salary numeric(12,2) NOT NULL,
-    experience_years integer NOT NULL,
     birth_date date NOT NULL,
-    notes text
+    notes text,
+    hire_date date NOT NULL
 );
 
 
@@ -1762,10 +1763,13 @@ CREATE VIEW public.florist_performance WITH (security_invoker='true') AS
     count(DISTINCT oa.assignment_id) AS total_assignments,
     count(DISTINCT oa.assignment_id) FILTER (WHERE ((oa.status)::text = 'completed'::text)) AS completed_assignments,
     round(avg((EXTRACT(epoch FROM (oa.completed_at - oa.started_at)) / (60)::numeric)), 2) AS avg_assembly_minutes,
-    round(avg(cf.rating), 2) AS avg_customer_rating
+    round(avg(cf.avg_rating), 2) AS avg_customer_rating
    FROM ((public.employees e
      JOIN public.order_assignments oa ON ((e.employee_id = oa.employee_id)))
-     LEFT JOIN public.customer_feedback cf ON ((oa.order_id = cf.order_id)))
+     LEFT JOIN ( SELECT customer_feedback.order_id,
+            avg(customer_feedback.rating) AS avg_rating
+           FROM public.customer_feedback
+          GROUP BY customer_feedback.order_id) cf ON ((oa.order_id = cf.order_id)))
   GROUP BY e.employee_id, e.last_name, e.first_name;
 
 
@@ -2118,10 +2122,10 @@ COPY public.app_roles (role_id, role_name, description) FROM stdin;
 --
 
 COPY public.app_users (user_id, employee_id, username, password_hash, is_active, created_at) FROM stdin;
-1	1	m.smirnov	$2a$12$Kb61a7ejirrglOh3ucjMLOKMGHrD6cCwBOaMFIavI244lDZKINpDa	t	2026-11-23 23:11:53.888675+03
-2	2	g.romanenko	$2a$12$jN6z7aMoxgq.JdZGISLlNO8H6wKn324lTsYAV1rNpHgD0/kCkG9qu	t	2026-11-23 23:11:53.888675+03
-3	3	a.litvinenko	$2a$12$fKyI0q2N8VZrusHJ5ayHZ.v/Y3XBW7zTFJEfJBGUUdacmeRpYfB/S	t	2026-11-23 23:11:53.888675+03
-4	4	m.litvin	$2a$12$S9Lfl80LZIxfD4eHC26eQOcLsAmuKaJhb6F35gRDngAT9uh5gDUQe	t	2026-11-23 23:11:53.888675+03
+1	1	m.smirnov	NOT_EXPORTED	t	2026-11-23 23:11:53.888675+03
+2	2	g.romanenko	NOT_EXPORTED	t	2026-11-23 23:11:53.888675+03
+3	3	a.litvinenko	NOT_EXPORTED	t	2026-11-23 23:11:53.888675+03
+4	4	m.litvin	NOT_EXPORTED	t	2026-11-23 23:11:53.888675+03
 5	10	love_trubu	postgresql:scram-sha-256	t	2026-11-28 03:22:56.401121+03
 \.
 
@@ -2187,19 +2191,19 @@ COPY public.employee_shifts (shift_id, employee_id, store_id, shift_start, shift
 -- Data for Name: employees; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.employees (employee_id, last_name, first_name, middle_name, position_id, phone, email, salary, experience_years, birth_date, notes) FROM stdin;
-1	Смирнов	Михаил	Артемович	1	+79990000101	\N	80000.00	4	1995-02-14	\N
-2	Романенко	Глеб	Викторович	2	+79990000102	\N	60000.00	4	1998-12-05	\N
-3	Литвиненко	Алена	Романовна	3	+79990000103	\N	55000.00	3	1996-04-29	\N
-4	Литвин	Михаил	Артемович	4	+79990000104	\N	60000.00	3	1997-11-08	\N
-5	Шконка	Татьяна	Олеговна	2	+79990000105	\N	60000.00	5	1999-08-01	\N
-6	Фигасе	Артём	Сергеевич	3	+79990000106	\N	55000.00	2	2000-08-22	\N
-7	Белов	Никита	Романович	4	+79990000107	\N	60000.00	4	1997-04-14	\N
-8	Смартфоновна	Ольга	Викторовна	1	+79990000108	\N	80000.00	7	1992-06-18	\N
-9	Ким	Денис	Павлович	4	+79990000109	\N	60000.00	3	1998-10-09	\N
-10	Трубникова	Ксения	Даниловна	1	+79990000110	\N	80000.00	6	1994-05-12	\N
-11	Семёнова	Виктория	Дмитриевна	2	+79990000111	\N	60000.00	3	1999-03-15	\N
-12	Мартынова	Полина	Максимовна	3	+79990000112	\N	55000.00	2	2001-07-24	\N
+COPY public.employees (employee_id, last_name, first_name, middle_name, position_id, phone, email, salary, birth_date, notes, hire_date) FROM stdin;
+2	Романенко	Глеб	Викторович	2	+79990000102	\N	60000.00	1998-12-05	\N	2022-12-16
+3	Литвиненко	Алена	Романовна	3	+79990000103	\N	55000.00	1996-04-29	\N	2023-12-16
+4	Литвин	Михаил	Артемович	4	+79990000104	\N	60000.00	1997-11-08	\N	2023-12-16
+5	Шконка	Татьяна	Олеговна	2	+79990000105	\N	60000.00	1999-08-01	\N	2021-12-16
+6	Фигасе	Артём	Сергеевич	3	+79990000106	\N	55000.00	2000-08-22	\N	2024-12-16
+7	Белов	Никита	Романович	4	+79990000107	\N	60000.00	1997-04-14	\N	2022-12-16
+8	Смартфоновна	Ольга	Викторовна	1	+79990000108	\N	80000.00	1992-06-18	\N	2019-12-16
+9	Ким	Денис	Павлович	4	+79990000109	\N	60000.00	1998-10-09	\N	2023-12-16
+10	Трубникова	Ксения	Даниловна	1	+79990000110	\N	80000.00	1994-05-12	\N	2020-12-16
+11	Семёнова	Виктория	Дмитриевна	2	+79990000111	\N	60000.00	1999-03-15	\N	2023-12-16
+12	Мартынова	Полина	Максимовна	3	+79990000112	\N	55000.00	2001-07-24	\N	2024-12-16
+1	Смирнов	Михаил	Артемович	1	+79990000101	\N	80000.00	1995-02-14	\N	2022-12-16
 \.
 
 
@@ -2463,7 +2467,7 @@ SELECT pg_catalog.setval('public.cities_city_id_seq', 6, true);
 -- Name: customer_feedback_feedback_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.customer_feedback_feedback_id_seq', 3, true);
+SELECT pg_catalog.setval('public.customer_feedback_feedback_id_seq', 7, true);
 
 
 --
@@ -2484,21 +2488,21 @@ SELECT pg_catalog.setval('public.delivery_assignments_delivery_id_seq', 7, true)
 -- Name: employee_shifts_shift_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.employee_shifts_shift_id_seq', 7, true);
+SELECT pg_catalog.setval('public.employee_shifts_shift_id_seq', 8, true);
 
 
 --
 -- Name: employees_employee_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.employees_employee_id_seq', 19, true);
+SELECT pg_catalog.setval('public.employees_employee_id_seq', 20, true);
 
 
 --
 -- Name: inventory_batches_batch_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.inventory_batches_batch_id_seq', 16, true);
+SELECT pg_catalog.setval('public.inventory_batches_batch_id_seq', 22, true);
 
 
 --
@@ -2526,7 +2530,7 @@ SELECT pg_catalog.setval('public.materials_material_id_seq', 7, true);
 -- Name: order_assignments_assignment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.order_assignments_assignment_id_seq', 12, true);
+SELECT pg_catalog.setval('public.order_assignments_assignment_id_seq', 13, true);
 
 
 --
@@ -2755,6 +2759,14 @@ ALTER TABLE ONLY public.suppliers
 
 
 --
+-- Name: app_users uq_app_users_username; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.app_users
+    ADD CONSTRAINT uq_app_users_username UNIQUE (username);
+
+
+--
 -- Name: order_items uq_order_items_order_product; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -2776,13 +2788,6 @@ ALTER TABLE ONLY public.store_products
 
 ALTER TABLE ONLY public.user_roles
     ADD CONSTRAINT user_roles_pkey PRIMARY KEY (user_id, role_id);
-
-
---
--- Name: idx_app_users_username; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_app_users_username ON public.app_users USING btree (username);
 
 
 --
@@ -2944,7 +2949,7 @@ CREATE TRIGGER trg_validate_material_writeoff BEFORE INSERT OR UPDATE ON public.
 --
 
 ALTER TABLE ONLY public.app_users
-    ADD CONSTRAINT app_users_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id) NOT VALID;
+    ADD CONSTRAINT app_users_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id);
 
 
 --
@@ -2952,7 +2957,7 @@ ALTER TABLE ONLY public.app_users
 --
 
 ALTER TABLE ONLY public.customer_feedback
-    ADD CONSTRAINT customer_feedback_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id) NOT VALID;
+    ADD CONSTRAINT customer_feedback_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id);
 
 
 --
@@ -2960,7 +2965,7 @@ ALTER TABLE ONLY public.customer_feedback
 --
 
 ALTER TABLE ONLY public.delivery_assignments
-    ADD CONSTRAINT delivery_assignments_courier_employee_id_fkey FOREIGN KEY (courier_employee_id) REFERENCES public.employees(employee_id) NOT VALID;
+    ADD CONSTRAINT delivery_assignments_courier_employee_id_fkey FOREIGN KEY (courier_employee_id) REFERENCES public.employees(employee_id);
 
 
 --
@@ -2968,7 +2973,7 @@ ALTER TABLE ONLY public.delivery_assignments
 --
 
 ALTER TABLE ONLY public.delivery_assignments
-    ADD CONSTRAINT delivery_assignments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id) NOT VALID;
+    ADD CONSTRAINT delivery_assignments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id);
 
 
 --
@@ -2976,7 +2981,7 @@ ALTER TABLE ONLY public.delivery_assignments
 --
 
 ALTER TABLE ONLY public.employee_shifts
-    ADD CONSTRAINT employee_shifts_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id) NOT VALID;
+    ADD CONSTRAINT employee_shifts_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id);
 
 
 --
@@ -2984,7 +2989,7 @@ ALTER TABLE ONLY public.employee_shifts
 --
 
 ALTER TABLE ONLY public.employee_shifts
-    ADD CONSTRAINT employee_shifts_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id) NOT VALID;
+    ADD CONSTRAINT employee_shifts_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id);
 
 
 --
@@ -2992,7 +2997,7 @@ ALTER TABLE ONLY public.employee_shifts
 --
 
 ALTER TABLE ONLY public.employees_stores
-    ADD CONSTRAINT employees_stores_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id) NOT VALID;
+    ADD CONSTRAINT employees_stores_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id);
 
 
 --
@@ -3000,7 +3005,7 @@ ALTER TABLE ONLY public.employees_stores
 --
 
 ALTER TABLE ONLY public.employees_stores
-    ADD CONSTRAINT employees_stores_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id) NOT VALID;
+    ADD CONSTRAINT employees_stores_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id);
 
 
 --
@@ -3048,7 +3053,7 @@ ALTER TABLE ONLY public.material_writeoffs
 --
 
 ALTER TABLE ONLY public.inventory_batches
-    ADD CONSTRAINT inventory_batches_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(material_id) NOT VALID;
+    ADD CONSTRAINT inventory_batches_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(material_id);
 
 
 --
@@ -3056,7 +3061,7 @@ ALTER TABLE ONLY public.inventory_batches
 --
 
 ALTER TABLE ONLY public.inventory_batches
-    ADD CONSTRAINT inventory_batches_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id) NOT VALID;
+    ADD CONSTRAINT inventory_batches_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id);
 
 
 --
@@ -3064,7 +3069,7 @@ ALTER TABLE ONLY public.inventory_batches
 --
 
 ALTER TABLE ONLY public.inventory_batches
-    ADD CONSTRAINT inventory_batches_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(supplier_id) NOT VALID;
+    ADD CONSTRAINT inventory_batches_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(supplier_id);
 
 
 --
@@ -3072,7 +3077,7 @@ ALTER TABLE ONLY public.inventory_batches
 --
 
 ALTER TABLE ONLY public.order_assignments
-    ADD CONSTRAINT order_assignments_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id) NOT VALID;
+    ADD CONSTRAINT order_assignments_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(employee_id);
 
 
 --
@@ -3080,7 +3085,7 @@ ALTER TABLE ONLY public.order_assignments
 --
 
 ALTER TABLE ONLY public.order_assignments
-    ADD CONSTRAINT order_assignments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id) NOT VALID;
+    ADD CONSTRAINT order_assignments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id);
 
 
 --
@@ -3088,7 +3093,7 @@ ALTER TABLE ONLY public.order_assignments
 --
 
 ALTER TABLE ONLY public.order_items
-    ADD CONSTRAINT order_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id) NOT VALID;
+    ADD CONSTRAINT order_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(order_id);
 
 
 --
@@ -3096,7 +3101,7 @@ ALTER TABLE ONLY public.order_items
 --
 
 ALTER TABLE ONLY public.order_items
-    ADD CONSTRAINT order_items_store_product_id_fkey FOREIGN KEY (store_product_id) REFERENCES public.store_products(store_product_id) NOT VALID;
+    ADD CONSTRAINT order_items_store_product_id_fkey FOREIGN KEY (store_product_id) REFERENCES public.store_products(store_product_id);
 
 
 --
@@ -3104,7 +3109,7 @@ ALTER TABLE ONLY public.order_items
 --
 
 ALTER TABLE ONLY public.orders
-    ADD CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(customer_id) NOT VALID;
+    ADD CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(customer_id);
 
 
 --
@@ -3112,7 +3117,7 @@ ALTER TABLE ONLY public.orders
 --
 
 ALTER TABLE ONLY public.orders
-    ADD CONSTRAINT orders_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id) NOT VALID;
+    ADD CONSTRAINT orders_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id);
 
 
 --
@@ -3120,7 +3125,7 @@ ALTER TABLE ONLY public.orders
 --
 
 ALTER TABLE ONLY public.product_materials
-    ADD CONSTRAINT product_materials_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(material_id) NOT VALID;
+    ADD CONSTRAINT product_materials_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(material_id);
 
 
 --
@@ -3128,7 +3133,7 @@ ALTER TABLE ONLY public.product_materials
 --
 
 ALTER TABLE ONLY public.product_materials
-    ADD CONSTRAINT product_materials_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(product_id) NOT VALID;
+    ADD CONSTRAINT product_materials_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(product_id);
 
 
 --
@@ -3136,7 +3141,7 @@ ALTER TABLE ONLY public.product_materials
 --
 
 ALTER TABLE ONLY public.purchase_requests
-    ADD CONSTRAINT purchase_requests_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(material_id) NOT VALID;
+    ADD CONSTRAINT purchase_requests_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(material_id);
 
 
 --
@@ -3144,7 +3149,7 @@ ALTER TABLE ONLY public.purchase_requests
 --
 
 ALTER TABLE ONLY public.purchase_requests
-    ADD CONSTRAINT purchase_requests_requested_by_employee_id_fkey FOREIGN KEY (requested_by_employee_id) REFERENCES public.employees(employee_id) NOT VALID;
+    ADD CONSTRAINT purchase_requests_requested_by_employee_id_fkey FOREIGN KEY (requested_by_employee_id) REFERENCES public.employees(employee_id);
 
 
 --
@@ -3152,7 +3157,7 @@ ALTER TABLE ONLY public.purchase_requests
 --
 
 ALTER TABLE ONLY public.purchase_requests
-    ADD CONSTRAINT purchase_requests_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id) NOT VALID;
+    ADD CONSTRAINT purchase_requests_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id);
 
 
 --
@@ -3160,7 +3165,7 @@ ALTER TABLE ONLY public.purchase_requests
 --
 
 ALTER TABLE ONLY public.store_products
-    ADD CONSTRAINT store_products_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(product_id) NOT VALID;
+    ADD CONSTRAINT store_products_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(product_id);
 
 
 --
@@ -3168,7 +3173,7 @@ ALTER TABLE ONLY public.store_products
 --
 
 ALTER TABLE ONLY public.store_products
-    ADD CONSTRAINT store_products_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id) NOT VALID;
+    ADD CONSTRAINT store_products_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(store_id);
 
 
 --
@@ -3176,7 +3181,7 @@ ALTER TABLE ONLY public.store_products
 --
 
 ALTER TABLE ONLY public.user_roles
-    ADD CONSTRAINT user_roles_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.app_roles(role_id) NOT VALID;
+    ADD CONSTRAINT user_roles_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.app_roles(role_id);
 
 
 --
@@ -3184,7 +3189,7 @@ ALTER TABLE ONLY public.user_roles
 --
 
 ALTER TABLE ONLY public.user_roles
-    ADD CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.app_users(user_id) NOT VALID;
+    ADD CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.app_users(user_id);
 
 
 --
@@ -4464,5 +4469,5 @@ GRANT SELECT ON TABLE public.user_roles TO flower_analyst;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict lCrQ295EG9PaiJK5mXSgBRvJGZYYn1cB1apRa8tJ8F9gIlV3zLRXq6139qT0i9Q
+\unrestrict YIwTYlqPranxyYNLPLeBInhcR769Q99ldzafhUJDGPcxUYFSVRCmcDdnHFWcQgs
 

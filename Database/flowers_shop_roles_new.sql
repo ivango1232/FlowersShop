@@ -2,9 +2,7 @@
 -- PostgreSQL database cluster dump
 --
 
--- Started on 2026-11-28 20:41:43
-
-\restrict sOhkLBj1nPbWbbqkDXSOpq5RzpKpEYNRqbJODhH70By4KRugrtEEgbsjvYNbTwt
+\restrict VBALqWZXhwIcpqhHxxYX3KjsYWJgGTdneCKq6FeIj62dY2Us1Wu51zB9aNkn1lm
 
 SET default_transaction_read_only = off;
 
@@ -64,9 +62,7 @@ GRANT flower_seller TO u_a_litvinenko WITH INHERIT TRUE GRANTED BY postgres;
 
 
 
-\unrestrict sOhkLBj1nPbWbbqkDXSOpq5RzpKpEYNRqbJODhH70By4KRugrtEEgbsjvYNbTwt
-
--- Completed on 2026-11-28 20:41:52
+\unrestrict VBALqWZXhwIcpqhHxxYX3KjsYWJgGTdneCKq6FeIj62dY2Us1Wu51zB9aNkn1lm
 
 --
 -- PostgreSQL database cluster dump complete
