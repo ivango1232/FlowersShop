@@ -30,7 +30,8 @@ public partial class MainForm
                 select e.employee_id as "_id",e.position_id as "_position",e.last_name as "Фамилия",e.first_name as "Имя",
                     e.middle_name as "Отчество",jp.position_name as "Должность",e.phone as "Телефон",e.email as "Электронная почта",
                     e.birth_date as "Дата рождения",extract(year from age(e.birth_date))::int as "Возраст",
-                    e.experience_years as "Стаж, лет",e.salary as "Зарплата, руб.",e.notes as "Краткая информация",
+                    e.hire_date as "Дата приёма на работу",
+                    extract(year from age(current_date, e.hire_date))::int as "Стаж, лет",e.salary as "Зарплата, руб.",e.notes as "Краткая информация",
                     (select string_agg(concat_ws(', ',c.city_name,s.address),'; ' order by s.store_id)
                     from public.employees_stores es join public.stores s using(store_id) join public.cities c using(city_id)
                     where es.employee_id=e.employee_id) as "Место работы"
@@ -147,8 +148,16 @@ public partial class MainForm
             row is null ? null : Convert.ToInt32(row["_position"]));
         TextBox phone=dialog.TextField("Телефон",Value(row,"Телефон"),20);
         TextBox email=dialog.TextField("Электронная почта",Value(row,"Электронная почта"),150);
-        DateTimePicker birth=dialog.Date("Дата рождения",row is null ? DateTime.Today.AddYears(-18) : Convert.ToDateTime(row["Дата рождения"]));
-        NumericUpDown experience=dialog.Number("Стаж, лет",row is null ? 0 : Convert.ToDecimal(row["Стаж, лет"]),0,70,0);
+        DateTimePicker birth = dialog.Date("Дата рождения",
+            row is null ? DateTime.Today.AddYears(-18) :
+            row["Дата рождения"] is DateOnly birthDate
+                ? birthDate.ToDateTime(TimeOnly.MinValue)
+                : Convert.ToDateTime(row["Дата рождения"]));
+        DateTimePicker hire = dialog.Date("Дата приёма на работу",
+            row is null ? DateTime.Today :
+            row["Дата приёма на работу"] is DateOnly date
+                ? date.ToDateTime(TimeOnly.MinValue)
+                : Convert.ToDateTime(row["Дата приёма на работу"]));
         NumericUpDown salary=dialog.Number("Зарплата, руб.",row is null ? 0 : Convert.ToDecimal(row["Зарплата, руб."]));
         TextBox notes=dialog.TextField("Краткая информация",Value(row,"Краткая информация"),2000);
         CheckedListBox stores=dialog.Field("Места работы\n(один город)",new CheckedListBox { Height=150,CheckOnClick=true,IntegralHeight=false });
@@ -160,23 +169,26 @@ public partial class MainForm
         {
             int age=DateTime.Today.Year-birth.Value.Year;
             if(birth.Value.Date>DateTime.Today.AddYears(-age)) age--;
-            if(age<16 || age>100 || experience.Value>age-14) throw new InvalidOperationException("Проверьте возраст и стаж сотрудника.");
+            if (age < 16 || age > 100 ||
+                hire.Value.Date > DateTime.Today ||
+                hire.Value.Date < birth.Value.Date.AddYears(14))
+                throw new InvalidOperationException("Проверьте возраст и дату приёма на работу.");
             int[] selected=stores.CheckedItems.Cast<Choice>().Select(c=>c.Id).ToArray();
             if(selected.Length==0) throw new InvalidOperationException("Выберите хотя бы один магазин.");
             if(Convert.ToInt32(Db.Scalar(connection,"select count(distinct city_id) from public.stores where store_id=any(@ids)",null,("ids",selected)))!=1)
                 throw new InvalidOperationException("Места работы сотрудника должны находиться в одном городе.");
             using NpgsqlTransaction transaction=connection.BeginTransaction();
             string sql=row is null ? """
-                insert into public.employees(last_name,first_name,middle_name,position_id,phone,email,salary,experience_years,birth_date,notes)
-                values(@last,@first,@middle,@position,@phone,@email,@salary,@experience,@birth::date,@notes) returning employee_id
+                insert into public.employees(last_name,first_name,middle_name,position_id,phone,email,salary,hire_date,birth_date,notes)
+                values(@last,@first,@middle,@position,@phone,@email,@salary,@hire::date,@birth::date,@notes) returning employee_id
                 """ : """
                 update public.employees set last_name=@last,first_name=@first,middle_name=@middle,position_id=@position,phone=@phone,
-                    email=@email,salary=@salary,experience_years=@experience,birth_date=@birth::date,notes=@notes
+                    email=@email,salary=@salary,hire_date=@hire::date,birth_date=@birth::date,notes=@notes
                 where employee_id=@id returning employee_id
                 """;
             object? result=Db.Scalar(connection,sql,transaction,("last",Ui.Required(last,"Фамилия")),("first",Ui.Required(first,"Имя")),
                 ("middle",Ui.Optional(middle)),("position",Ui.Id(position)),("phone",Ui.Phone(phone)),("email",Ui.Email(email)),
-                ("salary",salary.Value),("experience",(int)experience.Value),("birth",birth.Value.Date),("notes",Ui.Optional(notes)),
+                ("salary",salary.Value),("hire",DateOnly.FromDateTime(hire.Value)),("birth",birth.Value.Date),("notes",Ui.Optional(notes)),
                 ("id",row is null ? 0 : Convert.ToInt32(row["_id"])));
             if(result is null) throw new InvalidOperationException("Сотрудник недоступен.");
             int id=Convert.ToInt32(result);
